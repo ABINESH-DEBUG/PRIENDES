@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/x-icon" href="IMG/6.jpeg" />
+<title>TRIP WITH HOMIES</title>
+<style>
+:root{
+  --bg1: #0e0f1a;
+  --bg2: #121428;
+  --accent: #6ee7f0;
+  --accent2: #b388ff;
+  --text: #e9edf7;
+  --muted: #aab3c7;
+  --glass: rgba(255,255,255,0.08);
+  --blur: blur(12px);
+  --shadow: 0 20px 40px rgba(0,0,0,0.35);
+  --radius: 16px;
+  --speed: 700ms;
+  --ease: cubic-bezier(.22,.7,.25,1);
+}
+
+/* Base */
+* { box-sizing: border-box; }
+html, body {
+  height: 100%;
+  margin: 0;
+  background:
+    radial-gradient(1100px 800px at 20% 10%, #1b1f3a 0%, transparent 60%),
+    radial-gradient(900px 700px at 80% 80%, #0b1530 0%, transparent 60%),
+    linear-gradient(160deg, var(--bg1), var(--bg2));
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, "Noto Sans", sans-serif;
+  overflow: hidden;
+}
+
+/* Ambient animation: floating color orbs */
+.floaters { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.orb {
+  position: absolute; width: 48vmax; height: 48vmax; border-radius: 50%;
+  filter: blur(50px) saturate(130%); opacity: 0.14; mix-blend-mode: screen;
+  animation: drift 38s var(--ease) infinite alternate, pulse 8s ease-in-out infinite;
+}
+.orb.o1 { background: radial-gradient(circle at 30% 40%, var(--accent), transparent 60%); top: -10%; left: -20%; }
+.orb.o2 { background: radial-gradient(circle at 70% 60%, var(--accent2), transparent 60%); bottom: -15%; right: -25%; animation-duration: 46s, 10s; }
+@keyframes drift { from { transform: translate3d(-3%,-2%,0) rotate(0.001deg);} to { transform: translate3d(3%,2%,0) rotate(0.001deg);} }
+@keyframes pulse { 0%,100%{ opacity:.10 } 50%{ opacity:.18 } }
+
+/* Scroll container */
+.viewport {
+  position: fixed; inset: 0;
+  overflow-y: auto; overflow-x: hidden;
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+  z-index: 1;
+}
+.track { position: relative; }
+
+/* Progress bar */
+.progress {
+  position: fixed; left: 0; top: 0; height: 4px; width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  z-index: 4; box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+  transition: width 120ms linear;
+}
+
+/* Section headers */
+.section-header {
+  height: 16svh; min-height: 120px;
+  display: grid; place-items: center;
+  text-align: center;
+  scroll-snap-align: start;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+  position: relative;
+  overflow: hidden;
+}
+.section-header h3 {
+  margin: 0;
+  text-transform: uppercase;
+  opacity: 0; transform: translateY(12px);
+  animation: headerIn 900ms var(--ease) forwards;
+}
+@keyframes headerIn { to { opacity:1; transform: translateY(0); } }
+
+/* Slides */
+.slide {
+  position: relative;
+  height: 100svh;
+  width: 100%;
+  display: grid; place-items: center;
+  scroll-snap-align: start; scroll-snap-stop: always;
+  padding: clamp(16px, 3vw, 28px);
+  isolation: isolate;
+  --tiltX: 0deg; --tiltY: 0deg;
+}
+.frame {
+  position: relative;
+  width: min(1200px, 92vw);
+  height: min(70vh, 70svh);
+  border-radius: var(--radius);
+  overflow: clip;
+  box-shadow: var(--shadow);
+  background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+  outline: 1px solid rgba(255,255,255,0.08);
+  transform: perspective(1000px) rotateX(var(--tiltX)) rotateY(var(--tiltY));
+  transition: transform 180ms ease-out, box-shadow 300ms ease;
+}
+.frame::after {
+  content:"";
+  position:absolute; inset:-1px;
+  border-radius: inherit;
+  background: conic-gradient(from 180deg at 50% 50%, rgba(110,231,240,0.08), rgba(179,136,255,0.08), rgba(110,231,240,0.08));
+  filter: blur(12px); opacity: 0; pointer-events: none;
+  transition: opacity 280ms ease;
+}
+.slide.is-active .frame::after { opacity: 1; }
+
+/* Media and parallax */
+.media {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transform: translateY(var(--py, 0px)) scale(1.02);
+  opacity: 0;
+  transition: opacity var(--speed) var(--ease), transform 1200ms var(--ease);
+  will-change: transform, opacity;
+}
+.slide.is-active .media { opacity: 1; transform: translateY(var(--py, 0px)) scale(1); }
+
+/* Ken Burns for images */
+.slide.is-active img.media {
+  animation: kenburns 14s ease-in-out forwards;
+}
+@keyframes kenburns {
+  0% { transform: translateY(var(--py,0)) scale(1.06); }
+  50% { transform: translateY(calc(var(--py,0) - 6px)) scale(1.1); }
+  100% { transform: translateY(var(--py,0)) scale(1.04); }
+}
+
+/* Reveal mask on slide enter */
+.frame::before {
+  content:"";
+  position:absolute; inset:0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.0));
+  mix-blend-mode: screen;
+  clip-path: inset(0 0 100% 0 round var(--radius)); /* fully covered */
+  transition: clip-path 900ms var(--ease);
+}
+.slide.is-active .frame::before {
+  clip-path: inset(0 0 0 0 round var(--radius)); /* reveal */
+}
+
+/* Overlay gradient for readability + parallax */
+.overlay {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.45));
+  transform: translateY(calc(var(--py, 0px) * 0.5));
+  transition: transform 900ms var(--ease);
+}
+
+/* Caption with stagger */
+.caption {
+  position: absolute; left: clamp(16px, 4vw, 32px); bottom: clamp(16px, 4vw, 32px);
+  color: var(--text);
+  background: color-mix(in oklab, white -15%,transparent);
+  ckdrop-filter: var(--blur);
+  padding: 12px 16px; border-radius: 12px; outline: 1px solid rgba(255,255,255,0.14);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+  max-width: min(80ch, 78vw);
+}
+.caption h2, .caption p {
+  opacity: 0; transform: translateY(10px);
+}
+.slide.is-active .caption h2 { animation: capIn 600ms var(--ease) forwards 120ms; }
+.slide.is-active .caption p  { animation: capIn 600ms var(--ease) forwards 260ms; }
+@keyframes capIn { to { opacity:1; transform: translateY(0);} }
+
+/* Dots HUD */
+.hud {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 8px; z-index: 3; align-items: center;
+  background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  padding: 8px 12px; border-radius: 999px; outline: 1px solid rgba(255,255,255,0.14);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+}
+.dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: rgba(255,255,255,0.35);
+  transition: transform 300ms var(--ease), background 300ms var(--ease);
+  cursor: pointer;
+}
+.dot.active { background: var(--accent); transform: scale(1.35); }
+
+/* Fixed controls */
+.controls {
+  position: fixed; right: 16px; bottom: 16px; display: flex; gap: 10px; z-index: 3;
+}
+.btn {
+  appearance: none; border: none; cursor: pointer; padding: 10px 14px; border-radius: 12px;
+  color: var(--text); background: var(--glass);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  outline: 1px solid rgba(255,255,255,0.14); box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+  transition: transform 180ms var(--ease), background 300ms var(--ease);
+}
+.btn:hover { transform: translateY(-1px); background: rgba(255,255,255,0.12); }
+
+.toggle-btn { position: fixed; top: 16px; right: 16px; z-index: 3; }
+
+/* Per-video sound button */
+.video-sound-btn {
+  position: absolute;
+  bottom: 10px; right: 10px;
+  background: rgba(0,0,0,0.5);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 42px; height: 42px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: 1.1rem;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 18px rgba(0,0,0,0.35);
+  transition: transform 160ms ease, background 200ms ease;
+}
+.video-sound-btn:hover { background: rgba(0,0,0,0.7); transform: translateY(-1px); }
+
+/* Accessibility */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0);
+  white-space: nowrap; border: 0;
+}
+
+/* Small screens */
+@media (max-width: 560px) {
+  .frame { height: 64svh; }
+  .caption { max-width: 88vw; }
+}
+</style>
+</head>
+<body>
+  <div class="floaters" aria-hidden="true">
+    <div class="orb o1"></div>
+    <div class="orb o2"></div>
+  </div>
+
+  <div class="progress" id="progress"></div>
+  <nav class="hud" aria-label="Slide navigation"></nav>
+
+  <button id="toggleSection" class="btn toggle-btn" type="button" aria-label="Go to Videos">Videos ⟶</button>
+
+  <main class="viewport" id="viewport">
+    <div class="track" id="track">
+
+      <!-- PHOTOS -->
+      <header class="section-header" id="photos">
+        <h3>PHOTOS</h3>
+      </header>
+
+      <section class="slide is-active" data-title="Morning light">
+        <div class="frame">
+          <img class="media" src="IMG/1.jpeg" alt="Golden sunrise over misty hills" loading="eager" />
+          <div class="overlay"></div>
+          <div class="caption">
+            <h2>MY HOMIES</h2>
+            <p>Soft gradients, quiet air,of the day.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Water & stone">
+        <div class="frame">
+          <img class="media" src="IMG/2.jpeg" alt="Water flowing between smooth stones" loading="lazy" />
+          <div class="overlay"></div>
+          <div class="caption">
+            <h2>JEEP WITH HOMIES</h2>
+            <p>Stillness meeting movement conversation.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Water & stone">
+        <div class="frame">
+          <img class="media" src="IMG/5.jpeg" loading="lazy" />
+          <div class="overlay"></div>
+          <div class="caption">
+            <h2>Water & stone</h2>
+            <p>WITH HEAD OF MY HOMIES</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Water & stone">
+        <div class="frame">
+          <img class="media" src="IMG/3.jpeg" alt="Water flowing between smooth stones" loading="lazy" />
+          <div class="overlay"></div>
+          <div class="caption">
+            <h2>JEEP WITH position OF MY HOMIES</h2>
+            <p>🤞</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="After the rain">
+        <div class="frame">
+          <img class="media" src="IMG/4.jpeg" alt="Leaves with rain droplets in soft light" loading="lazy" />
+          <div class="overlay"></div>
+          <div class="caption">
+            <h2>After the rain</h2>
+            <p>When the world feels freshly tuned and everything breathes easier.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIDEOS -->
+      <header class="section-header" id="videos">
+        <h3>VIDEOS</h3>
+      </header>
+
+      <section class="slide" data-title="City in motion">
+        <div class="frame">
+          <video class="media" preload="none" playsinline poster="assets/photo-2-poster.jpg">
+            <source src="VID/1.mp4" type="video/mp4" />
+          </video>
+          <button class="video-sound-btn" aria-label="Unmute">🔇</button>
+          <div class="overlay"></div>
+          <div class="caption">
+            <h2>CITY IN MOUNTAIN</h2>
+            <p>Patterns, pulses, and the blur that makes it feel alive.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Night drive">
+        <div class="frame">
+          <video class="media" preload="none" playsinline poster="assets/photo-3-poster.jpg">
+            <source src="VID/2.mp4" type="video/mp4" />
+          </video>
+          <button class="video-sound-btn" aria-label="Unmute">🔇</button>
+          <div class="overlay"></div>
+          <div class="caption">
+            <h2>Night drive</h2>
+            <p>Reflections, neon, a ribbon of road and a quiet hum.</p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <div class="controls" aria-label="Controls">
+    <button class="btn" id="prevBtn" type="button" aria-label="Previous">⟵ Prev</button>
+    <button class="btn" id="nextBtn" type="button" aria-label="Next">Next ⟶</button>
+  </div>
+
+  <div class="sr-only" aria-live="polite" id="ariaStatus"></div>
+
+<script>
+const viewport = document.getElementById('viewport');
+const track = document.getElementById('track');
+const slides = Array.from(document.querySelectorAll('.slide'));
+const dotsNav = document.querySelector('.hud');
+const ariaStatus = document.getElementById('ariaStatus');
+const photosHeader = document.getElementById('photos');
+const videosHeader = document.getElementById('videos');
+const progress = document.getElementById('progress');
+
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const toggleSectionBtn = document.getElementById('toggleSection');
+
+/* Build dots */
+slides.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.className = 'dot' + (i === 0 ? ' active' : '');
+  b.type = 'button';
+  b.setAttribute('aria-label', `Go to slide ${i+1}: ${s.dataset.title || 'Untitled'}`);
+  b.addEventListener('click', () => scrollToSlide(i));
+  dotsNav.appendChild(b);
+});
+const dots = Array.from(document.querySelectorAll('.dot'));
+
+function getActiveIndex() {
+  const idx = slides.findIndex(s => s.classList.contains('is-active'));
+  return idx === -1 ? 0 : idx;
+}
+function getActiveSlide() { return slides[getActiveIndex()]; }
+
+/* Section detection */
+function isInPhotoSection(el) {
+  const photosTop = photosHeader.offsetTop;
+  const videosTop = videosHeader.offsetTop;
+  return el.offsetTop > photosTop && el.offsetTop < videosTop;
+}
+
+/* IntersectionObserver for active slide, media control, and parallax prep */
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    const slide = entry.target;
+    const idx = slides.indexOf(slide);
+    if (entry.isIntersecting && entry.intersectionRatio > 0.6) {
+      slides.forEach((s, i) => s.classList.toggle('is-active', i === idx));
+      dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+      const title = slides[idx]?.dataset.title || `Slide ${idx+1}`;
+      ariaStatus.textContent = `Showing: ${title}`;
+
+      // Toggle section button label
+      if (isInPhotoSection(slide)) {
+        toggleSectionBtn.textContent = 'Videos ⟶';
+        toggleSectionBtn.setAttribute('aria-label', 'Go to Videos');
+      } else {
+        toggleSectionBtn.textContent = '⟵ Photos';
+        toggleSectionBtn.setAttribute('aria-label', 'Go to Photos');
+      }
+
+      handleMedia(slide, true);
+      preloadNext(idx+1);
+    } else {
+      handleMedia(slide, false);
+    }
+  });
+}, { root: viewport, threshold: [0, 0.6, 1] });
+
+slides.forEach(s => io.observe(s));
+
+/* Media control with autoplay/pause and user mute per-video via button */
+function handleMedia(slide, inView) {
+  const media = slide.querySelector('.media');
+  if (!media) return;
+
+  if (media.tagName === 'VIDEO') {
+    if (inView) {
+      if (media.preload === 'none' && media.readyState === 0) {
+        media.preload = 'auto';
+        media.load();
+      }
+      media.play().catch(()=>{});
+    } else {
+      media.pause();
+    }
+  }
+}
+
+/* Preload hints */
+function preloadNext(i) {
+  const next = slides[i];
+  if (!next) return;
+  const media = next.querySelector('.media');
+  if (!media) return;
+  if (media.tagName === 'IMG' && media.loading === 'lazy') media.decoding = 'async';
+  if (media.tagName === 'VIDEO' && media.preload === 'none') media.preload = 'metadata';
+}
+
+/* Scroll to a slide */
+function scrollToSlide(i) {
+  const target = slides[i];
+  if (!target) return;
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* Prev/Next */
+prevBtn.addEventListener('click', () => {
+  const i = getActiveIndex();
+  scrollToSlide(Math.max(0, i - 1));
+});
+nextBtn.addEventListener('click', () => {
+  const i = getActiveIndex();
+  scrollToSlide(Math.min(slides.length - 1, i + 1));
+});
+
+/* Mouse wheel stepping on strong deltas */
+let wheelLock = false;
+viewport.addEventListener('wheel', (e) => {
+  const strong = Math.abs(e.deltaY) > 30;
+  if (!strong || wheelLock) return;
+  wheelLock = true;
+  if (e.deltaY > 0) nextBtn.click(); else prevBtn.click();
+  setTimeout(() => wheelLock = false, 450);
+}, { passive: true });
+
+/* Section toggle click */
+toggleSectionBtn.addEventListener('click', () => {
+  const active = getActiveSlide();
+  if (isInPhotoSection(active)) {
+    videosHeader.scrollIntoView({ behavior: 'smooth' });
+  } else {
+    photosHeader.scrollIntoView({ behavior: 'smooth' });
+  }
+});
+
+/* Per-video sound buttons */
+document.querySelectorAll('.slide').forEach(slide => {
+  const video = slide.querySelector('video.media');
+  const btn = slide.querySelector('.video-sound-btn');
+  if (!video || !btn) return;
+
+  // Init icon
+  btn.textContent = video.muted ? '🔇' : '🔊';
+  btn.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+
+  btn.addEventListener('click', () => {
+    video.muted = !video.muted;
+    if (!video.muted && video.paused) video.play().catch(()=>{});
+    btn.textContent = video.muted ? '🔇' : '🔊';
+    btn.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+  });
+
+  // Also update when slide becomes active (e.g., after scroll)
+  const obs = new MutationObserver(() => {
+    btn.textContent = video.muted ? '🔇' : '🔊';
+    btn.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+  });
+  obs.observe(slide, { attributes: true, attributeFilter: ['class'] });
+   
+  btn.addEventListener('click', () => {
+    video.muted = !video.muted;
+    if (!video.muted) {
+      // Ensure playback is triggered by this click
+      video.play().catch(err => console.log('Play blocked:', err));
+    }
+    btn.textContent = video.muted ? '🔇' : '🔊';
+    btn.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+  });
+
+});
+
+/* Parallax effect based on slide position in viewport */
+function updateParallax() {
+  const rootRect = viewport.getBoundingClientRect();
+  slides.forEach(slide => {
+    const rect = slide.getBoundingClientRect();
+    const center = (rect.top + rect.height/2) - (rootRect.top + rootRect.height/2);
+    const py = Math.max(-16, Math.min(16, center * -0.05)); // clamp
+    slide.style.setProperty('--py', py.toFixed(2) + 'px');
+  });
+}
+viewport.addEventListener('scroll', () => {
+  updateParallax();
+  updateProgress();
+}, { passive: true });
+window.addEventListener('resize', () => {
+  updateParallax();
+  updateProgress();
+});
+
+/* Progress bar */
+function updateProgress() {
+  const max = track.scrollHeight - viewport.clientHeight;
+  const cur = viewport.scrollTop;
+  const pct = Math.max(0, Math.min(1, cur / max)) * 100;
+  progress.style.width = pct + '%';
+}
+
+/* Hover tilt on active frame */
+slides.forEach(slide => {
+  const frame = slide.querySelector('.frame');
+  if (!frame) return;
+  frame.addEventListener('mousemove', (e) => {
+    if (!slide.classList.contains('is-active')) return;
+    const r = frame.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;  // 0..1
+    const y = (e.clientY - r.top) / r.height;  // 0..1
+    const tiltX = (0.5 - y) * 6; // degrees
+    const tiltY = (x - 0.5) * 6;
+    slide.style.setProperty('--tiltX', tiltX.toFixed(2) + 'deg');
+    slide.style.setProperty('--tiltY', tiltY.toFixed(2) + 'deg');
+  });
+  frame.addEventListener('mouseleave', () => {
+    slide.style.setProperty('--tiltX', '0deg');
+    slide.style.setProperty('--tiltY', '0deg');
+  });
+});
+
+/* Keyboard shortcuts */
+window.addEventListener('keydown', (e) => {
+  if (['ArrowDown','PageDown',' '].includes(e.key)) { e.preventDefault(); nextBtn.click(); }
+  if (['ArrowUp','PageUp'].includes(e.key)) { e.preventDefault(); prevBtn.click(); }
+  if (e.key === 'Home') { e.preventDefault(); photosHeader.scrollIntoView({ behavior: 'smooth' }); }
+  if (e.key === 'End') { e.preventDefault(); slides[slides.length-1].scrollIntoView({ behavior: 'smooth' }); }
+}, { passive: false });
+
+/* Initial layout updates */
+updateParallax();
+updateProgress();
+</script>
+</body>
+</html>
